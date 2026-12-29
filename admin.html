@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Panel del local</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:18px;color:#1c1b1a;background:#fff}
+h1{color:#d62828;border-bottom:4px solid #d62828}
+label{display:block;font-weight:600;margin-top:10px}
+input{box-sizing:border-box;width:100%;padding:10px;font:inherit;border:2px solid #d9dcd3;border-radius:6px}
+input[type=checkbox]{width:auto}
+button{padding:11px 16px;margin:12px 8px 0 0;border:0;border-radius:6px;background:#1f6f43;color:#fff;font:600 1rem system-ui;cursor:pointer}
+button.borrar{background:#d62828}
+fieldset{border:2px solid #d9dcd3;border-radius:6px;margin:14px 0;padding:6px 14px 14px}
+#aviso{position:sticky;bottom:0;background:#f4b731;padding:10px;font-weight:600}
+#aviso:empty{display:none}
+</style>
+</head>
+<body>
+<h1>Panel del local</h1>
+<form id="login" autocomplete="on">
+  <label>Email<input name="email" type="email" required autocomplete="username"></label>
+  <label>Contraseña<input name="clave" type="password" required autocomplete="current-password"></label>
+  <button>Entrar</button>
+</form>
+<div id="panel" hidden>
+  <button id="salir" type="button">Cerrar sesión</button>
+  <h2>Datos del local y de pago</h2>
+  <form id="ajustes"></form>
+  <h2>Productos</h2>
+  <div id="lista"></div>
+  <h2>Agregar producto</h2>
+  <div id="nuevo"></div>
+</div>
+<p id="aviso" role="status"></p>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const aviso = t => $("aviso").textContent = t;
+
+const campo = (n, t, v, tipo = "text", req = true) =>
+  `<label>${t}<input name="${n}" type="${tipo}" value="${esc(v)}" ${tipo === "number" ? 'min="0" step="1"' : ""} ${req ? "required" : ""}></label>`;
+
+function ficha(p) {
+  return `<form class="prod" data-id="${p.id || ""}"><fieldset>
+    ${campo("nombre", "Nombre", p.nombre || "")}
+    ${campo("categoria", "Categoría", p.categoria || "Pizzas")}
+    ${campo("descripcion", "Descripción", p.descripcion || "", "text", false)}
+    ${campo("precio", "Precio", p.precio ?? "", "number")}
+    ${campo("orden", "Orden en el menú", p.orden ?? 0, "number")}
+    <label><input name="disponible" type="checkbox" ${p.disponible === false ? "" : "checked"}> Hay stock</label>
+    <button>${p.id ? "Guardar producto" : "Agregar producto"}</button>
+    ${p.id ? '<button type="button" class="borrar">Borrar producto</button>' : ""}
+  </fieldset></form>`;
+}
+
+async function cargar() {
+  const [a, p] = await Promise.all([
+    db.from("ajustes").select("*").single(),
+    db.from("productos").select("*").order("orden").order("id")
+  ]);
+  if (a.error || p.error) return aviso("No se pudieron cargar los datos. Recargá la página.");
+  const x = a.data;
+  $("ajustes").innerHTML =
+    campo("nombre", "Nombre del local", x.nombre) +
+    campo("whatsapp", "WhatsApp (ej: 5491123456789)", x.whatsapp) +
+    campo("costo_envio", "Costo de envío", x.costo_envio, "number") +
+    campo("alias", "Alias", x.alias) + campo("cbu", "CBU/CVU", x.cbu) +
+    campo("titular", "Titular", x.titular) + campo("banco", "Banco o billetera", x.banco) +
+    "<button>Guardar datos</button>";
+  $("lista").innerHTML = p.data.map(ficha).join("");
+  $("nuevo").innerHTML = ficha({});
+}
+
+async function mostrar() {
+  const { data: { session } } = await db.auth.getSession();
+  let ok = false;
+  if (session) {
+    ok = (await db.rpc("es_admin")).data === true;
+    if (!ok) { await db.auth.signOut(); aviso("Ese usuario no es administrador."); }
+  }
+  $("login").hidden = ok;
+  $("panel").hidden = !ok;
+  if (ok) await cargar();
+}
+
+async function resultado(consulta, texto) {
+  const { data, error } = await consulta.select();
+  if (error || !data.length) return aviso("No se guardó. Revisá los datos o volvé a iniciar sesión.");
+  await cargar();
+  aviso(texto);
+}
+
+document.addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target, d = Object.fromEntries(new FormData(f));
+  if (f.id === "login") {
+    aviso("Entrando…");
+    const { error } = await db.auth.signInWithPassword({ email: d.email, password: d.clave });
+    if (error) return aviso("Email o contraseña incorrectos.");
+    f.reset(); aviso("");
+    return mostrar();
+  }
+  if (f.id === "ajustes") {
+    if (!confirm("¿Guardar? Los clientes van a transferir al alias: " + d.alias)) return;
+    d.costo_envio = Number(d.costo_envio);
+    return resultado(db.from("ajustes").update(d).eq("id", 1), "Datos guardados.");
+  }
+  d.precio = Number(d.precio);
+  d.orden = Number(d.orden);
+  d.disponible = "disponible" in d;
+  const t = db.from("productos");
+  resultado(f.dataset.id ? t.update(d).eq("id", f.dataset.id) : t.insert(d), "Producto guardado.");
+});
+
+document.addEventListener("click", async e => {
+  if (e.target.id === "salir") { await db.auth.signOut(); aviso(""); return mostrar(); }
+  if (e.target.classList.contains("borrar") && confirm("¿Borrar este producto?"))
+    resultado(db.from("productos").delete().eq("id", e.target.closest("form").dataset.id), "Producto borrado.");
+});
+
+mostrar();
+</script>
+</body>
+</html>
