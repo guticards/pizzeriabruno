@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pedidos | Neida Pizzas</title>
+<link rel="icon" href="icono.png">
+<style>
+body{font:16px/1.5 system-ui,sans-serif;margin:0 auto;max-width:1100px;padding:16px;background:#010715;color:#f7f1df;color-scheme:dark}
+h1{color:#e8bd52;border-bottom:2px solid #e8bd52;margin-top:0}
+input{display:block;box-sizing:border-box;width:100%;max-width:360px;margin:8px 0;padding:12px;font:inherit}
+button{padding:11px 14px;margin:6px 6px 0 0;border:0;border-radius:6px;background:#1f8a6d;color:#fff;font:600 1rem system-ui;cursor:pointer}
+#lista{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));margin-top:16px}
+article{border:2px solid #3b3a2c;border-radius:10px;padding:14px;background:#111c27;overflow-wrap:anywhere}
+article.nuevo{border-color:#e8bd52}
+article.entregado,article.cancelado{opacity:.55}
+article p{margin:6px 0;white-space:pre-line}
+a{color:#57c7a4}
+.total{font-size:1.25rem;font-weight:800;color:#f8df94}
+#aviso{color:#ff9b8f;font-weight:600}
+</style>
+</head>
+<body>
+<h1>Pedidos</h1>
+<p id="aviso" role="status"></p>
+<form id="login">
+  <input name="email" type="email" placeholder="Email" required autocomplete="username">
+  <input name="clave" type="password" placeholder="Contraseña" required autocomplete="current-password">
+  <button>Entrar</button>
+</form>
+<div id="panel" hidden>
+  <button id="sonido" type="button">Activar sonido</button>
+  <button id="salir" type="button">Cerrar sesión</button>
+  <div id="lista"></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const money = n => "$" + n.toLocaleString("es-AR");
+const ESTADOS = { nuevo: "Nuevo", confirmado: "Pago confirmado", preparacion: "En preparación", listo: "En camino / Listo", entregado: "Entregado", cancelado: "Cancelado" };
+const SIGUIENTE = { nuevo: "confirmado", confirmado: "preparacion", preparacion: "listo", listo: "entregado" };
+let vistos = null, audio, canal, reloj;
+
+function sonar() {
+  if (!audio) return;
+  [0, .3, .6].forEach(t => {
+    const o = audio.createOscillator();
+    o.frequency.value = 880;
+    o.connect(audio.destination);
+    o.start(audio.currentTime + t);
+    o.stop(audio.currentTime + t + .18);
+  });
+}
+
+async function cargar() {
+  const desde = new Date(Date.now() - 12 * 3600e3).toISOString();
+  const { data, error } = await db.from("pedidos").select("*")
+    .or(`estado.not.in.(entregado,cancelado),creado.gte.${desde}`)
+    .order("id", { ascending: false }).limit(100);
+  if (error) return $("aviso").textContent = "Sin conexión. Los pedidos pueden estar desactualizados.";
+  $("aviso").textContent = "";
+  if (vistos && data.some(p => !vistos.has(p.id))) sonar();
+  vistos = new Set([...(vistos || []), ...data.map(p => p.id)]);
+  $("lista").innerHTML = data.length ? data.map(p => `
+    <article class="${p.estado}">
+      <strong>#${p.id} · ${ESTADOS[p.estado]}</strong><br>
+      <small>${new Date(p.creado).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</small>
+      <p>${esc(p.cliente)} · <a href="tel:${esc(p.telefono)}">${esc(p.telefono)}</a></p>
+      <p>${p.entrega === "envio" ? "Envío: " + esc(p.direccion) : "Retira en el local"}</p>
+      <p>${p.items.map(i => `${i.cantidad} × ${esc(i.nombre)}`).join("\n")}</p>
+      ${p.notas ? `<p><em>${esc(p.notas)}</em></p>` : ""}
+      <p class="total">${money(p.total)}</p>
+      <p>${p.pago === "efectivo" ? "Efectivo" + (p.paga_con ? ", paga con $" + esc(p.paga_con) : "") : "Transferencia"}</p>
+      ${SIGUIENTE[p.estado] ? `<button data-id="${p.id}" data-e="${SIGUIENTE[p.estado]}">Pasar a: ${ESTADOS[SIGUIENTE[p.estado]]}</button>
+      <button data-id="${p.id}" data-e="cancelado" style="background:#a32626">Cancelar</button>` : ""}
+    </article>`).join("") : "<p>No hay pedidos.</p>";
+}
+
+async function mostrar() {
+  const { data: { session } } = await db.auth.getSession();
+  let ok = false;
+  if (session) {
+    ok = (await db.rpc("es_staff")).data === true;
+    if (!ok) { await db.auth.signOut(); $("aviso").textContent = "Ese usuario no tiene acceso."; }
+  }
+  $("login").hidden = ok;
+  $("panel").hidden = !ok;
+  if (!ok) return;
+  await cargar();
+  canal = db.channel("pedidos").on("postgres_changes", { event: "*", schema: "public", table: "pedidos" }, cargar).subscribe();
+  reloj = setInterval(cargar, 60000);
+}
+
+$("login").addEventListener("submit", async e => {
+  e.preventDefault();
+  const d = new FormData(e.target);
+  const { error } = await db.auth.signInWithPassword({ email: d.get("email"), password: d.get("clave") });
+  if (error) return $("aviso").textContent = "Email o contraseña incorrectos.";
+  e.target.reset();
+  mostrar();
+});
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.id === "sonido") {
+    audio = new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+    sonar();
+    b.textContent = "Sonido activado";
+  } else if (b.id === "salir") {
+    await db.auth.signOut();
+    location.reload();
+  } else if (b.dataset.id) {
+    if (b.dataset.e === "cancelado" && !confirm("¿Cancelar el pedido #" + b.dataset.id + "?")) return;
+    b.disabled = true;
+    const { error } = await db.from("pedidos").update({ estado: b.dataset.e }).eq("id", b.dataset.id);
+    await cargar();
+    if (error) $("aviso").textContent = "No se pudo cambiar el estado.";
+  }
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("panel").hidden) cargar(); });
+
+mostrar();
+</script>
+</body>
+</html>

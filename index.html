@@ -132,7 +132,7 @@ input:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px soli
   <button id="enviar" type="button">Enviar pedido por WhatsApp</button>
   <p class="nota">Se abre WhatsApp con tu pedido ya escrito. Tocá "enviar" para que nos llegue.</p>
 </section>
-<p class="acceso"><a href="admin.html">Acceso del local</a></p>
+<p class="acceso"><a href="admin.html">Acceso del local</a> · <a href="pedidos.html">Pedidos</a></p>
 </main>
 </div>
 
@@ -211,7 +211,8 @@ document.addEventListener("click", e => {
 });
 document.querySelectorAll('input[name="entrega"],input[name="pago"]').forEach(r => r.addEventListener("change", pintar));
 
-$("enviar").addEventListener("click", () => {
+let db;
+$("enviar").addEventListener("click", async () => {
   const nombre = $("nombre").value.trim(), tel = $("tel").value.trim(), dir = $("dir").value.trim();
   const falta = !subtotal() ? "Agregá al menos un producto al pedido."
     : !nombre ? "Escribí tu nombre."
@@ -220,30 +221,44 @@ $("enviar").addEventListener("click", () => {
   $("error").textContent = falta;
   if (falta) return;
 
-  const d = new Date();
-  const nro = "#" + String(d.getDate()).padStart(2, "0") + String(d.getMonth() + 1).padStart(2, "0") + "-" + Math.floor(1000 + Math.random() * 9000);
-  const total = subtotal() + envio();
-  const items = todos.filter(i => qty[i.id] > 0).map(i => `• ${qty[i.id]} × ${i.nombre} (${money(i.precio * qty[i.id])})`).join("\n");
-  const ref = $("ref").value.trim(), notas = $("notas").value.trim(), paga = $("paga").value.trim();
+  const ref = $("ref").value.trim(), notas = $("notas").value.trim();
+  const paga = pago() === "efectivo" ? $("paga").value.trim() : "";
+  const direccion = entrega() === "envio" ? dir + (ref ? " (" + ref + ")" : "") : "";
+  const datos = { cliente: nombre, telefono: tel, entrega: entrega(), direccion, pago: pago(), paga_con: paga, notas,
+    items: todos.filter(i => qty[i.id] > 0).map(i => ({ id: i.id, cantidad: qty[i.id] })) };
 
+  $("enviar").disabled = true;
+  const ventana = window.open("", "_blank"); // se abre antes de esperar para que no la bloqueen
+  const corte = new AbortController(), reloj = setTimeout(() => corte.abort(), 8000);
+  const { data, error } = await db.rpc("crear_pedido", { d: datos }).abortSignal(corte.signal);
+  clearTimeout(reloj);
+  $("enviar").disabled = false;
+  if (error && error.code === "P0001") {
+    if (ventana) ventana.close();
+    $("error").textContent = error.message;
+    return;
+  }
+  // Si la base falla, el pedido igual sale por WhatsApp
+  const lineas = data ? data.items : todos.filter(i => qty[i.id] > 0).map(i => ({ nombre: i.nombre, cantidad: qty[i.id], subtotal: i.precio * qty[i.id] }));
+  const costo = data ? data.envio : envio();
   const msg = [
-    `🍕 *NUEVO PEDIDO ${nro}*`, "",
+    `🍕 *NUEVO PEDIDO${data ? " #" + data.id : " (no figura en el panel)"}*`,
     `*Cliente:* ${nombre}`, `*Teléfono:* ${tel}`,
-    entrega() === "envio" ? `*Entrega:* Envío a domicilio\n*Dirección:* ${dir}${ref ? " (" + ref + ")" : ""}` : `*Entrega:* Retiro en el local`,
-    "", "*Pedido:*", items,
-    envio() ? `• Envío (${money(envio())})` : "",
-    "", `*TOTAL: ${money(total)}*`,
-    pago() === "transferencia" ? `*Pago:* Transferencia (adjunto el comprobante)` : `*Pago:* Efectivo${paga ? " (pago con $" + paga + ")" : ""}`,
-    notas ? `\n*Aclaraciones:* ${notas}` : ""
-  ].filter(l => l !== "").join("\n");
-
-  window.open("https://wa.me/" + CONFIG.whatsapp + "?text=" + encodeURIComponent(msg), "_blank");
+    direccion ? `*Entrega:* Envío a domicilio\n*Dirección:* ${direccion}` : `*Entrega:* Retiro en el local`,
+    "*Pedido:*", ...lineas.map(l => `• ${l.cantidad} × ${l.nombre} (${money(l.subtotal)})`),
+    costo ? `• Envío (${money(costo)})` : "",
+    `*TOTAL: ${money(data ? data.total : subtotal() + costo)}*`,
+    datos.pago === "transferencia" ? `*Pago:* Transferencia (adjunto el comprobante)` : `*Pago:* Efectivo${paga ? " (pago con $" + paga + ")" : ""}`,
+    notas ? `*Aclaraciones:* ${notas}` : ""
+  ].filter(Boolean).join("\n");
+  const url = "https://wa.me/" + CONFIG.whatsapp + "?text=" + encodeURIComponent(msg);
+  if (ventana) ventana.location.href = url; else location.href = url;
 });
 
 async function cargar() {
   $("enviar").disabled = true;
   try {
-    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     const [a, p] = await Promise.all([
       db.from("ajustes").select("*").single(),
       db.from("productos").select("*").order("orden").order("id")
