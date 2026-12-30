@@ -2,69 +2,87 @@
 <html lang="es-AR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#010715">
+<link rel="icon" href="icono.png">
+<link rel="apple-touch-icon" href="icono.png">
 <title>Hacé tu pedido</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Playfair+Display:wght@700&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{--tomate:#d62828;--albahaca:#1f6f43;--queso:#f4b731;--tinta:#1c1b1a;--suave:#6b6a66;--fondo:#fff;--panel:#f4f6f1;--linea:#d9dcd3}
+:root{--fondo:#010715;--panel:#111c27;--campo:#0a121b;--oro:#e8bd52;--oro2:#f8df94;--verde:#1f8a6d;--verde2:#57c7a4;--tinta:#f7f1df;--suave:#b9b5a6;--linea:#3b3a2c;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;font:400 16px/1.5 Figtree,system-ui,sans-serif;color:var(--tinta);background:var(--fondo);padding-bottom:90px}
-main{max-width:640px;margin:0 auto;padding:0 18px}
-h1,h2{font-family:"Bricolage Grotesque",Figtree,sans-serif;line-height:1.05;margin:0}
-header{padding:36px 0 18px;border-bottom:4px solid var(--tomate)}
-h1{font-size:2.6rem;font-weight:800;color:var(--tomate)}
-header p{margin:8px 0 0;color:var(--suave)}
-h2{font-size:1.5rem;font-weight:800;margin:30px 0 10px}
-.item{display:flex;align-items:center;gap:10px;padding:10px 0}
+html{scroll-behavior:smooth;background:var(--fondo);-webkit-text-size-adjust:100%}
+body{margin:0;font:400 16px/1.5 Figtree,system-ui,sans-serif;color:var(--tinta);background:var(--fondo);padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+.pagina{max-width:1100px;margin:0 auto;padding:env(safe-area-inset-top,0px) max(18px,env(safe-area-inset-right,0px)) 0 max(18px,env(safe-area-inset-left,0px))}
+h1,h2{font-family:"Playfair Display",Georgia,serif;line-height:1.15;margin:0;color:var(--oro)}
+header{display:flex;align-items:center;gap:14px;padding:18px 0;border-bottom:1px solid var(--oro)}
+header img{width:112px;height:112px;flex:none;object-fit:contain}
+header div{min-width:0}
+h1{font-family:"Great Vibes",cursive;font-weight:400;font-size:clamp(2.2rem,9vw,3rem);color:var(--oro2);overflow-wrap:anywhere}
+header p{margin:6px 0 0;color:var(--suave);font-size:.95rem}
+h2{font-size:1.5rem;margin:30px 0 8px;padding-bottom:6px;border-bottom:2px solid var(--verde)}
+main{min-width:0;max-width:680px;width:100%;margin:0 auto}
+@media(min-width:900px){
+.pagina{display:grid;grid-template-columns:320px minmax(0,1fr);gap:48px;align-items:start}
+header{position:sticky;top:24px;flex-direction:column;text-align:center;border:1px solid var(--oro);border-radius:12px;padding:24px;margin-top:24px}
+header img{width:100%;height:auto;aspect-ratio:1}
+}
+.item{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--linea)}
 .item .txt{flex:1;min-width:0}
 .item .linea{display:flex;align-items:baseline;gap:6px}
 .item .nombre{font-weight:600}
-.item .puntos{flex:1;border-bottom:2px dotted var(--linea);transform:translateY(-4px)}
-.item .precio{font-weight:600;white-space:nowrap}
+.item .puntos{flex:1;border-bottom:2px dotted var(--linea)}
+.item .precio{font-weight:600;white-space:nowrap;color:var(--oro2)}
 .item .desc{display:block;color:var(--suave);font-size:.9rem}
 .qty{display:flex;align-items:center;gap:6px}
-.qty button{width:36px;height:36px;border-radius:50%;border:2px solid var(--tomate);background:#fff;color:var(--tomate);font-size:1.3rem;line-height:1;cursor:pointer}
-.qty button:hover{background:var(--tomate);color:#fff}
+button{touch-action:manipulation;-webkit-appearance:none;appearance:none}
+.qty button{width:42px;height:42px;padding:0;border-radius:50%;border:2px solid var(--oro);background:transparent;color:var(--oro);font-size:1.4rem;line-height:1;cursor:pointer}
+.qty button:active{background:var(--oro);color:var(--campo)}
 .qty output{min-width:1.4em;text-align:center;font-weight:600}
-#pedido{background:var(--panel);margin:34px -18px 0;padding:6px 18px 32px}
+#pedido{background:var(--panel);border:1px solid var(--linea);border-radius:12px;margin-top:34px;padding:2px 16px 28px;scroll-margin-top:12px}
 label{display:block;font-weight:600;margin:16px 0 6px}
-input,select,textarea{width:100%;padding:12px;font:inherit;border:2px solid var(--linea);border-radius:6px;background:#fff;color:inherit}
-input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid var(--queso);outline-offset:1px}
+input,textarea{width:100%;padding:12px;font:inherit;border:2px solid var(--linea);border-radius:8px;background:var(--campo);color:var(--tinta)}
+input:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--oro2);outline-offset:1px}
 .opciones{display:flex;gap:10px}
-.opciones label{flex:1;margin:0;font-weight:400}
+.opciones label{flex:1;margin:0;font-weight:400;position:relative}
 .opciones input{position:absolute;opacity:0;width:0}
-.opciones span{display:block;text-align:center;padding:12px;border:2px solid var(--linea);border-radius:6px;background:#fff;cursor:pointer}
-.opciones input:checked+span{border-color:var(--albahaca);background:var(--albahaca);color:#fff;font-weight:600}
-.opciones input:focus-visible+span{outline:3px solid var(--queso)}
+.opciones span{display:flex;align-items:center;justify-content:center;height:100%;text-align:center;padding:12px;border:2px solid var(--linea);border-radius:8px;background:var(--campo);cursor:pointer}
+.opciones input:checked+span{border-color:var(--verde2);background:var(--verde);color:#fff;font-weight:600}
+.opciones input:focus-visible+span{outline:3px solid var(--oro2)}
 .oculto{display:none}
-.ticket{background:#fff;border:2px dashed var(--linea);border-radius:6px;padding:14px 16px;margin-top:20px}
+.ticket{border:2px dashed var(--oro);border-radius:8px;padding:14px 16px;margin-top:18px}
 .ticket div{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
-.ticket .total{border-top:2px solid var(--tinta);margin-top:8px;padding-top:8px;font-weight:800;font-size:1.15rem}
+.ticket .total{border-top:1px solid var(--oro);margin-top:8px;padding-top:8px;font-weight:800;font-size:1.15rem;color:var(--oro2)}
 .vacio{color:var(--suave)}
-.datos{border:2px solid var(--albahaca);border-radius:6px;padding:14px 16px;margin-top:16px;background:#fff}
+.datos{border:2px solid var(--verde);border-radius:8px;padding:14px 16px;margin-top:16px}
 .datos p{margin:0 0 10px}
 .dato{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--linea)}
 .dato small{display:block;color:var(--suave)}
 .dato strong{word-break:break-all}
-.copiar{flex:none;padding:8px 12px;border:2px solid var(--albahaca);background:#fff;color:var(--albahaca);border-radius:6px;font:600 .9rem Figtree,sans-serif;cursor:pointer}
-.copiar:hover{background:var(--albahaca);color:#fff}
-#enviar{width:100%;margin-top:22px;padding:16px;border:0;border-radius:6px;background:var(--tomate);color:#fff;font:800 1.15rem "Bricolage Grotesque",Figtree,sans-serif;cursor:pointer}
-#enviar:hover{background:#b81f1f}
-.error{color:var(--tomate);font-weight:600;margin:12px 0 0;min-height:1.5em}
-.nota{color:var(--suave);font-size:.9rem;margin-top:10px}
-#barra{position:fixed;left:0;right:0;bottom:0;background:var(--queso);padding:12px 18px;z-index:5}
+.copiar{flex:none;padding:10px 12px;border:2px solid var(--verde2);background:transparent;color:var(--verde2);border-radius:8px;font:600 .9rem Figtree,sans-serif;cursor:pointer}
+#enviar{width:100%;margin-top:22px;padding:16px;border:0;border-radius:8px;background:linear-gradient(135deg,var(--oro2),var(--oro));color:#14100a;font:800 1.1rem Figtree,sans-serif;cursor:pointer}
+#enviar:disabled{opacity:.5}
+.error{color:#ff9b8f;font-weight:600;margin:12px 0 0;min-height:1.5em}
+.nota{color:var(--suave);font-size:.9rem}
+.acceso{text-align:center;margin:24px 0}
+.acceso a{color:var(--suave);font-size:.9rem}
+#barra{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--panel);border-top:2px solid var(--oro);padding:12px max(18px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px))}
 #barra div{max-width:640px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
-#barra a{background:var(--tinta);color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:600}
-#barra strong{font-size:1.15rem}
+#barra a{background:var(--oro);color:#14100a;text-decoration:none;padding:11px 18px;border-radius:8px;font-weight:600}
+#barra strong{font-size:1.2rem;color:var(--oro2)}
 </style>
 </head>
 <body>
-<main>
+<div class="pagina">
 <header>
-  <h1 id="nombreNegocio"></h1>
+  <img src="logo.jpg" alt="Logo de Neida Pizzas">
+  <div>
+  <h1 id="nombreNegocio">Neida Pizzas</h1>
   <p>Armá tu pedido y mandalo por WhatsApp. Lo confirmamos enseguida.</p>
+  </div>
 </header>
+<main>
 
 <section id="menu" aria-label="Menú"></section>
 
@@ -114,10 +132,9 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid v
   <button id="enviar" type="button">Enviar pedido por WhatsApp</button>
   <p class="nota">Se abre WhatsApp con tu pedido ya escrito. Tocá "enviar" para que nos llegue.</p>
 </section>
-  <p style="text-align:center;margin:24px 0">
-  <a href="admin.html" style="color:#6b6a66;font-size:.9rem">Acceso del local</a>
-</p>
+<p class="acceso"><a href="admin.html">Acceso del local</a></p>
 </main>
+</div>
 
 <div id="barra"><div><span>Total: <strong id="barraTotal">$0</strong></span><a href="#pedido">Ver pedido</a></div></div>
 
